@@ -1,7 +1,12 @@
 const canvas = document.querySelector("#orb-canvas");
 const ctx = canvas.getContext("2d");
 const particles = [];
-const particleCount = 34;
+const particleCount = 38;
+const pointer = {
+  x: window.innerWidth / 2,
+  y: window.innerHeight / 2,
+  active: false,
+};
 
 function resizeCanvas() {
   canvas.width = window.innerWidth;
@@ -18,11 +23,11 @@ function initParticles() {
     particles.push({
       x: random(0, canvas.width),
       y: random(0, canvas.height),
-      radius: random(80, 280),
-      speedX: random(-0.12, 0.12),
-      speedY: random(-0.1, 0.1),
-      hue: random(190, 245),
-      alpha: random(0.06, 0.16),
+      radius: random(90, 260),
+      speedX: random(-0.16, 0.16),
+      speedY: random(-0.13, 0.13),
+      hue: random(188, 260),
+      alpha: random(0.05, 0.15),
     });
   }
 }
@@ -33,6 +38,14 @@ function drawParticles() {
   particles.forEach((particle) => {
     particle.x += particle.speedX;
     particle.y += particle.speedY;
+
+    if (pointer.active) {
+      const dx = pointer.x - particle.x;
+      const dy = pointer.y - particle.y;
+      const distance = Math.max(140, Math.hypot(dx, dy));
+      particle.x += (dx / distance) * 0.32;
+      particle.y += (dy / distance) * 0.32;
+    }
 
     if (particle.x < -particle.radius) particle.x = canvas.width + particle.radius;
     if (particle.x > canvas.width + particle.radius) particle.x = -particle.radius;
@@ -60,31 +73,145 @@ function drawParticles() {
   requestAnimationFrame(drawParticles);
 }
 
-function animateCounters() {
-  const counters = document.querySelectorAll("[data-count]");
+function animateCounter(counter) {
+  if (counter.dataset.animated === "true") return;
+  counter.dataset.animated = "true";
 
-  counters.forEach((counter) => {
-    const target = Number(counter.getAttribute("data-count")) || 0;
-    let current = 0;
-    const step = Math.max(1, Math.floor(target / 30));
-    const interval = setInterval(() => {
-      current += step;
-      if (current >= target) {
-        counter.textContent = `${target}+`;
-        clearInterval(interval);
-        return;
-      }
-      counter.textContent = `${current}+`;
-    }, 28);
+  const target = Number(counter.getAttribute("data-count")) || 0;
+  const duration = 900;
+  const start = performance.now();
+
+  function update(now) {
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const value = Math.round(target * eased);
+    counter.textContent = `${value}+`;
+
+    if (progress < 1) {
+      requestAnimationFrame(update);
+    }
+  }
+
+  requestAnimationFrame(update);
+}
+
+function setupCounterObservers() {
+  const counters = document.querySelectorAll("[data-count]");
+  if (!("IntersectionObserver" in window)) {
+    counters.forEach(animateCounter);
+    return;
+  }
+
+  const counterObserver = new IntersectionObserver(
+    (entries, observer) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          animateCounter(entry.target);
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.45 }
+  );
+
+  counters.forEach((counter) => counterObserver.observe(counter));
+}
+
+function setupRevealAnimations() {
+  const revealItems = document.querySelectorAll(".reveal");
+  if (!("IntersectionObserver" in window)) {
+    revealItems.forEach((item) => item.classList.add("is-visible"));
+    return;
+  }
+
+  const observer = new IntersectionObserver(
+    (entries, io) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          io.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.18, rootMargin: "0px 0px -8% 0px" }
+  );
+
+  revealItems.forEach((item) => observer.observe(item));
+}
+
+function setupInteractiveCards() {
+  const cards = document.querySelectorAll(".interactive-card");
+
+  cards.forEach((card) => {
+    card.addEventListener("mousemove", (event) => {
+      const rect = card.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      const mx = (x / rect.width) * 100;
+      const my = (y / rect.height) * 100;
+      const ry = ((x / rect.width) - 0.5) * 10;
+      const rx = (0.5 - (y / rect.height)) * 10;
+
+      card.style.setProperty("--mx", `${mx}%`);
+      card.style.setProperty("--my", `${my}%`);
+      card.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
+      card.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
+    });
+
+    card.addEventListener("mouseleave", () => {
+      card.style.setProperty("--mx", "50%");
+      card.style.setProperty("--my", "50%");
+      card.style.setProperty("--ry", "0deg");
+      card.style.setProperty("--rx", "0deg");
+    });
+  });
+}
+
+function setupMagneticButtons() {
+  const buttons = document.querySelectorAll(".btn");
+
+  buttons.forEach((button) => {
+    button.addEventListener("mousemove", (event) => {
+      const rect = button.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      const dx = x - rect.width / 2;
+      const dy = y - rect.height / 2;
+      button.style.transform = `translate(${dx * 0.08}px, ${dy * 0.09 - 4}px)`;
+    });
+
+    button.addEventListener("mouseleave", () => {
+      button.style.transform = "";
+    });
+  });
+}
+
+function setupPointerGlow() {
+  const root = document.documentElement;
+  window.addEventListener("pointermove", (event) => {
+    pointer.active = true;
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    root.style.setProperty("--cursor-x", `${event.clientX}px`);
+    root.style.setProperty("--cursor-y", `${event.clientY}px`);
+  });
+
+  window.addEventListener("pointerleave", () => {
+    pointer.active = false;
   });
 }
 
 function init() {
   if (!canvas || !ctx) return;
+  document.body.classList.add("js-ready");
   resizeCanvas();
   initParticles();
   drawParticles();
-  animateCounters();
+  setupPointerGlow();
+  setupInteractiveCards();
+  setupMagneticButtons();
+  setupCounterObservers();
+  setupRevealAnimations();
 }
 
 window.addEventListener("resize", () => {
