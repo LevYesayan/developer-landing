@@ -640,6 +640,28 @@ h3 {
   margin: 0.6rem 0 1.1rem;
 }
 
+/* Stacked headline: ghost copies reserve space so the typing
+   animation can never reflow surrounding content. */
+.hero-headline {
+  display: grid;
+  min-width: 0;
+}
+
+.hero-headline > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.hero-headline-ghost {
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hero-headline-live {
+  display: inline;
+}
+
 .typed {
   color: transparent;
   background: linear-gradient(95deg, var(--brand-2), var(--brand-3));
