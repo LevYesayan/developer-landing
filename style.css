@@ -296,6 +296,7 @@ body {
   height: 40px;
   display: grid;
   place-items: center;
+  justify-content: center;
   border-radius: 50%;
   border: 1px solid var(--card-border);
   background: var(--chip-bg);
